@@ -318,6 +318,13 @@ table.ls-t tbody tr:hover td{ background:rgba(255,255,255,0.02); }
   .ls-top{ flex-direction:column; align-items:flex-start; gap:14px; }
   .ls-aside{ text-align:left; }
 }
+@media (max-width:640px){
+  .block-container{ padding-top:1.6rem; }
+  h1.ls-title{ font-size:29px; }
+  .ls-kpis{ grid-template-columns:1fr; }
+  .ls-sec .note{ display:none; }
+  table.ls-t{ font-size:11px; }
+}
 </style>
 """
 
@@ -644,9 +651,14 @@ if pd.isna(d0) or pd.isna(d1):
     st.stop()
 
 picked = st.sidebar.date_input("Date range", value=(d0, d1), min_value=d0, max_value=d1)
-start_date, end_date = (
-    (picked[0], picked[1]) if isinstance(picked, (list, tuple)) and len(picked) == 2 else (d0, d1)
-)
+if isinstance(picked, (list, tuple)) and len(picked) == 2:
+    start_date, end_date = picked
+else:
+    # Streamlit returns a single date while the user is still picking the
+    # second end of the range; use the full range rather than guessing, and
+    # say so instead of silently swapping the dates underneath them.
+    start_date, end_date = d0, d1
+    st.sidebar.caption("Pick both ends of the range — showing the full period for now.")
 
 all_services = query(f"SELECT DISTINCT SERVICE FROM {KPI_TABLE} ORDER BY 1")["SERVICE"].dropna().tolist()
 selected_services = st.sidebar.multiselect("Services", options=all_services, default=all_services)
@@ -770,7 +782,6 @@ by_service["ERROR_RATE_PCT"] = (
 
 n_endpoints = int(se_df["ENDPOINT"].nunique())
 n_services = int(len(selected_services))
-peak_day = daily_df.loc[daily_df["ERR_PCT"].idxmax()] if not daily_df.empty else None
 
 # ---------------------------------------------------------------------------
 # Header
